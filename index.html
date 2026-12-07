@@ -78,6 +78,10 @@
   .btn-main:hover{transform:translateY(-2px);box-shadow:0 8px 20px rgba(74,51,32,.25);}
   .btn-sub{background:transparent;color:var(--soy-deep);border:1.5px solid var(--soy);}
   .btn-sub:hover{background:var(--soy-soft);}
+  .btn-pi{background:#6C4CF1;color:#fff;border:1.5px solid #6C4CF1;}
+  .btn-pi:hover{transform:translateY(-2px);box-shadow:0 8px 20px rgba(108,76,241,.28);}
+  .btn-pi:disabled{opacity:.65;cursor:wait;transform:none;box-shadow:none;}
+  .pi-status{font-size:12.5px;color:var(--ink-soft);margin-top:10px;min-height:18px;}
   .hero-art{position:relative;height:300px;}
   .blob{position:absolute;border-radius:50%;}
   .blob-1{width:230px;height:230px;background:var(--soy-soft);top:8px;left:30px;}
@@ -197,6 +201,7 @@
     nav{display:none;}
   }
 </style>
+<script src="https://sdk.minepi.com/pi-sdk.js"></script>
 </head>
 <body>
 
@@ -223,7 +228,9 @@
     <div class="btn-row">
       <a href="#products" class="btn btn-main">查看产品 · View</a>
       <a href="#booking" class="btn btn-sub">预约品酒 · Book a tasting</a>
+      <button type="button" id="piLoginBtn" class="btn btn-pi">π Pi 登录 · Sign in with Pi</button>
     </div>
+    <p id="piLoginStatus" class="pi-status">在 Pi Browser 里打开本页，可用 Pi 账号一键登录。</p>
   </div>
   <div class="hero-art">
     <div class="blob blob-1"></div>
@@ -345,6 +352,42 @@
     document.getElementById('toast').style.display='block';
     this.reset();
   });
+
+  /* ===== Pi SDK 登录（主网应用 Shinho Liquor）=====
+     官方文档：https://developers.minepi.com/docs/api-reference/SdkReference
+     只取 username 权限（展示站无后端、不收 Pi 支付，故不取 payments 权限）；
+     sandbox:false 对应 Mainnet。SDK 只在 Pi Browser 里可用，普通浏览器
+     打开时按钮会提示改用 Pi Browser，页面其余功能不受影响。 */
+  (function(){
+    var piBtn = document.getElementById('piLoginBtn');
+    var piStatus = document.getElementById('piLoginStatus');
+    if (!piBtn) return;
+    function piSetStatus(msg){ if (piStatus) piStatus.textContent = msg; }
+    function onIncompletePaymentFound(payment){
+      /* 本站未开通 Pi 支付，无未完成支付需处理，仅记录。 */
+      console.log('Incomplete payment found (no payment flow in this showcase):', payment && payment.identifier);
+    }
+    if (window.Pi) {
+      try { Pi.init({ version: '2.0', sandbox: false }); }
+      catch (e) { console.error('Pi.init failed', e); }
+    } else {
+      piSetStatus('在 Pi Browser 里打开本页，可用 Pi 账号一键登录。');
+    }
+    piBtn.addEventListener('click', function(){
+      if (!window.Pi) { piSetStatus('请用 Pi Browser 打开本页，再点 Pi 登录。'); return; }
+      piBtn.disabled = true;
+      piSetStatus('正在打开 Pi 登录…');
+      Pi.authenticate(['username'], onIncompletePaymentFound).then(function(auth){
+        var name = auth && auth.user && auth.user.username ? auth.user.username : '';
+        piBtn.textContent = name ? ('\u2713 @' + name) : '\u2713 已登录';
+        piSetStatus(name ? ('欢迎，@' + name + '！登录成功。') : '登录成功。');
+        try { sessionStorage.setItem('piUsername', name); } catch (e) {}
+      }).catch(function(err){
+        piBtn.disabled = false;
+        piSetStatus('登录未完成：' + (err && err.message ? err.message : '请重试，或确认已在 Pi Browser 中登录 Pi 账号。'));
+      });
+    });
+  })();
 </script>
 </body>
 </html>
